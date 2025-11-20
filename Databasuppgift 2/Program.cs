@@ -22,167 +22,344 @@ using (var db = new ShopContext())
         await db.SaveChangesAsync();
         Console.WriteLine("Seeded db!");
     }
+    // Seeding för Products
+    if (!await db.Products.AnyAsync())
+    {
+        db.Products.AddRange(
+            new Product { ProductName = "The Dark Knight", ProductDescription = "A movie", ProductPrice = 59, CategoryID = 2}
+        );
+        await db.SaveChangesAsync();
+        Console.WriteLine("Seeded db!");
+    }
 }
 
 // CLI för CRUD; CREATE, READ, UPDATE, DELETE
-while(true)
+while (true)
 {
-    Console.WriteLine("\nCommands: list | add | delete <id> | edit <id> | exit");
-    Console.WriteLine(">");
-    var line = Console.ReadLine()?.Trim() ?? string.Empty;
+    Console.WriteLine("\nChoose entity to manage: categories | products | exit");
+    var choice = Console.ReadLine()?.Trim() ?? string.Empty;
     // hoppa över tomma rader
-    if(string.IsNullOrEmpty(line))
+    if (string.IsNullOrEmpty(choice))
     {
         continue;
     }
 
-    if (line.Equals("exit", StringComparison.OrdinalIgnoreCase))
+    if (choice.Equals("exit", StringComparison.OrdinalIgnoreCase))
     {
         break; // Avsluta programmet , hoppa ut ur loopen
     }
 
-    // Delar upp raden på mellanslag: t.ex. "edit 2" --> ["edit", "2"]
-    var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-    var cmd = parts[0].ToLowerInvariant();
-
-    // Enkel switch för kommandotolkning
-    switch (cmd)
+    while (true)
     {
-        case "list":
-            // Lista vår categories
-            await ListAsync();
-            break;
-        case "add":
-            // Lägga till en category
-            await AddAsync();
-            break;
-        case "edit":
-            // Redigera en category
-            // Kräver id efter kommandot "edit"
-            if (parts.Length < 2 || !int.TryParse(parts[1], out var id ))
-            {
-                Console.WriteLine("Usage: Edit <id>");
+        Console.WriteLine("\nChosen entity: " + choice);
+        Console.WriteLine("Commands: list | add | delete <id> | edit <id> | back");
+        Console.WriteLine(">");
+        var line = Console.ReadLine()?.Trim() ?? string.Empty;
+        // hoppa över tomma rader
+        if (string.IsNullOrEmpty(line))
+        {
+            continue;
+        }
+
+        if (line.Equals("back", StringComparison.OrdinalIgnoreCase))
+        {
+            break; // Gå tillbaks till choice , hoppa ut ur loopen
+        }
+
+        // Delar upp raden på mellanslag: t.ex. "edit 2" --> ["edit", "2"]
+        var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var cmd = parts[0].ToLowerInvariant();
+
+        // Enkel switch för kommandotolkning
+        switch (cmd)
+        {
+            case "list":
+                // Lista vår (choice)
+                await ListAsync(choice);
                 break;
-            }
-            await EditAsync(id);
-            break;
-        case "delete":
-            // Radera en category
-            if (parts.Length < 2 || !int.TryParse(parts[1], out var idD))
-            {
-                Console.WriteLine("Usage: Delete <id>");
+            case "add":
+                // Lägga till en (choice)
+                await AddAsync(choice);
                 break;
-            }
-            await DeleteAsync(idD);
-            break;
-        default:
-            Console.Write("Unknown command: ");
-            break;
+            case "edit":
+                // Redigera en (choice)
+                // Kräver id efter kommandot "edit"
+                if (parts.Length < 2 || !int.TryParse(parts[1], out var id))
+                {
+                    Console.WriteLine("Usage: Edit <id>");
+                    break;
+                }
+                await EditAsync(choice, id);
+                break;
+            case "delete":
+                // Radera en (choice)
+                if (parts.Length < 2 || !int.TryParse(parts[1], out var idD))
+                {
+                    Console.WriteLine("Usage: Delete <id>");
+                    break;
+                }
+                await DeleteAsync(choice, idD);
+                break;
+            default:
+                Console.Write("Unknown command: ");
+                break;
+        }
     }
 }
 
 // CREATE: Lägg till en ny kategory
-static async Task AddAsync()
+static async Task AddAsync(string choice)
 {
-    Console.WriteLine("Name: ");
-    var name = Console.ReadLine()?.Trim() ?? string.Empty;
-
-    // Enkel valideringssteg
-    if(string.IsNullOrEmpty(name) || name.Length > 100)
-    {
-        Console.WriteLine("Name is required (max 100).");
-        return;
-    }
-    Console.WriteLine("Descrption (Optional): ");
-    var desc = Console.ReadLine()?.Trim() ?? string.Empty;
-
     using var db = new ShopContext();
-    db.Categories.Add(new Category { CategoryName = name, CategoryDescription = desc });
-    try
+    switch (choice)
     {
-        // Spara våra ändringar; Trigga en INSERT + all validering/constraints i databasen
-        await db.SaveChangesAsync();
-        Console.WriteLine("Category added");
+        case "categories":
+            Console.WriteLine("Name: ");
+            var name = Console.ReadLine()?.Trim() ?? string.Empty;
+
+            // Enkel valideringssteg
+            if (string.IsNullOrEmpty(name) || name.Length > 100)
+            {
+                Console.WriteLine("Name is required (max 100).");
+                return;
+            }
+            Console.WriteLine("Description (Optional): ");
+            var desc = Console.ReadLine()?.Trim() ?? string.Empty;
+
+            db.Categories.Add(new Category { CategoryName = name, CategoryDescription = desc });
+            try
+            {
+                // Spara våra ändringar; Trigga en INSERT + all validering/constraints i databasen
+                await db.SaveChangesAsync();
+                Console.WriteLine("Category added");
+            }
+            catch (DbUpdateException exception)
+            {
+                // Hit kommer vi t.ex. om UNIQUE-indexet på CategoryName bryts
+                Console.WriteLine("DB Error (Maybe duplicate?)" + exception.GetBaseException().Message);
+            }
+            break;
+
+        case "products":
+            Console.WriteLine("Name: ");
+            var pName = Console.ReadLine()?.Trim() ?? string.Empty;
+
+            // Enkel valideringssteg
+            if (string.IsNullOrEmpty(pName) || pName.Length > 100)
+            {
+                Console.WriteLine("Name is required (max 100).");
+                return;
+            }
+            Console.WriteLine("Description (Optional): ");
+            var pDesc = Console.ReadLine()?.Trim() ?? string.Empty;
+
+            Console.WriteLine("Price: ");
+            var stringPrice = Console.ReadLine()?.Trim() ?? string.Empty;
+            if (string.IsNullOrEmpty(stringPrice) || !int.TryParse(stringPrice, out var pPrice))
+            {
+                Console.WriteLine("Price is required, and has to be a number");
+                return;
+            }
+
+            Console.WriteLine("Set category. Available Categories: ");
+            foreach (var category in db.Categories)
+            {
+                Console.Write(category.CategoryName + " | ");
+            }
+            var pCategoryName = Console.ReadLine()?.Trim() ?? string.Empty;
+            if (string.IsNullOrEmpty(pCategoryName) || !db.Categories.Any(c => c.CategoryName.ToLower() == pCategoryName.ToLower()))
+            {
+                Console.WriteLine("Category is required, and has to be one of the above");
+                return;
+            }
+            var pCategory = db.Categories.FirstOrDefault(c => c.CategoryName == pCategoryName);
+
+            db.Products.Add(new Product { ProductPrice = pPrice, ProductDescription = pDesc, ProductName = pName, Category = pCategory });
+            pCategory.CategoryProducts.Add(new Product { ProductPrice = pPrice, ProductDescription = pDesc, ProductName = pName, Category = pCategory});
+            try
+            {
+                // Spara våra ändringar; Trigga en INSERT + all validering/constraints i databasen
+                await db.SaveChangesAsync();
+                Console.WriteLine("Product added");
+            }
+            catch (DbUpdateException exception)
+            {
+                // Hit kommer vi t.ex. om UNIQUE-indexet på CategoryName bryts
+                Console.WriteLine("DB Error (Maybe duplicate?)" + exception.GetBaseException().Message);
+            }
+            break;
     }
-    catch (DbUpdateException exception)
-    {
-        // Hit kommer vi t.ex. om UNIQUE-indexet på CategoryName bryts
-        Console.WriteLine("DB Error (Maybe duplicate?)" + exception.GetBaseException().Message);
-    }
+    
 }
 
-static async Task DeleteAsync(int id)
+static async Task DeleteAsync(string choice, int id)
 {
     using var db = new ShopContext();
-    var category = await db.Categories.FirstOrDefaultAsync(c => c.CategoryID == id);
-    if(category == null)
+    switch (choice)
     {
-        Console.WriteLine("Category not found");
-        return;
-    }
-    db.Categories.Remove(category);
+        case "categories":
+            var category = await db.Categories.FirstOrDefaultAsync(c => c.CategoryID == id);
+            if (category == null)
+            {
+                Console.WriteLine("Category not found");
+                return;
+            }
+            db.Categories.Remove(category);
 
-    try
-    {
-        await db.SaveChangesAsync();
-        Console.WriteLine("Deleted");
+            try
+            {
+                await db.SaveChangesAsync();
+                Console.WriteLine("Deleted");
+            }
+            catch (DbUpdateException exception)
+            {
+                Console.WriteLine(exception.Message);
+            }
+            break;
+
+        case "products":
+            var product = await db.Products.FirstOrDefaultAsync(p => p.ProductID == id);
+            if (product == null)
+            {
+                Console.WriteLine("Product not found");
+                return;
+            }
+            db.Products.Remove(product);
+
+            try
+            {
+                await db.SaveChangesAsync();
+                Console.WriteLine("Deleted product");
+            }
+            catch (DbUpdateException exception)
+            {
+                Console.WriteLine(exception.Message);
+            }
+
+            break;
     }
-    catch (DbUpdateException exception)
-    {
-        Console.WriteLine(exception.Message);
-    }
+    
 }
 
-static async Task EditAsync(int id)
+static async Task EditAsync(string choice, int id)
 {
     using var db = new ShopContext();
 
-    // Hämta raden vi vill uppdatera
-    var category = await db.Categories.FirstOrDefaultAsync(x => x.CategoryID == id);
-    if(category == null)
+    switch (choice)
     {
-        Console.WriteLine("Category not found");
-        return;
+        case "categories":
+            // Hämta raden vi vill uppdatera
+            var category = await db.Categories.FirstOrDefaultAsync(x => x.CategoryID == id);
+            if (category == null)
+            {
+                Console.WriteLine("Category not found");
+                return;
+            }
+
+            // Visar nuvarande värden: Uppdatera namn för en specifik category
+            Console.WriteLine($"{category.CategoryName} ");
+            var categoryName = Console.ReadLine()?.Trim() ?? string.Empty;
+            if (!string.IsNullOrEmpty(categoryName))
+            {
+                category.CategoryName = categoryName;
+            }
+
+            // Uppdatera description för en specifik category;      TODO: FIX ME
+            Console.Write($"{category.CategoryDescription} ");
+            var desc = Console.ReadLine()?.Trim() ?? string.Empty;
+            if (!string.IsNullOrEmpty(desc))
+            {
+                category.CategoryDescription = desc;
+            }
+
+            // Uppdatera db med ändringar
+            try
+            {
+                await db.SaveChangesAsync();
+                Console.WriteLine("Done");
+            }
+            catch (DbUpdateException exception)
+            {
+                Console.WriteLine(exception.Message);
+            }
+            break;
+        case "products":
+            // Hämta raden vi vill uppdatera
+            var product = await db.Products.FirstOrDefaultAsync(x => x.ProductID == id);
+            if (product == null)
+            {
+                Console.WriteLine("Product not found");
+                return;
+            }
+
+            // Visar nuvarande värden: Uppdatera namn för en specifik product
+            Console.WriteLine($"{product.ProductName} ");
+            var productName = Console.ReadLine()?.Trim() ?? string.Empty;
+            if (!string.IsNullOrEmpty(productName))
+            {
+                product.ProductName = productName;
+            }
+
+            // Uppdatera description för en specifik product;      TODO: FIX ME
+            Console.Write($"{product.ProductDescription} ");
+            var productDesc = Console.ReadLine()?.Trim() ?? string.Empty;
+            if (!string.IsNullOrEmpty(productDesc))
+            {
+                product.ProductDescription = productDesc;
+            }
+
+            //Uppdatera price för en specifik product
+            Console.WriteLine(product.ProductPrice + " ");
+            var stringPrice = Console.ReadLine()?.Trim() ?? string.Empty;
+            if (!string.IsNullOrEmpty(stringPrice) && int.TryParse(stringPrice, out var productPrice))
+            {
+                product.ProductPrice = productPrice;
+            }
+
+            // Uppdatera db med ändringar
+            try
+            {
+                await db.SaveChangesAsync();
+                Console.WriteLine("Done");
+            }
+            catch (DbUpdateException exception)
+            {
+                Console.WriteLine(exception.Message);
+            }
+            break;
     }
 
-    // Visar nuvarande värden: Uppdatera namn för en specifik category
-    Console.WriteLine($"{category.CategoryName} ");
-    var name = Console.ReadLine()?.Trim() ?? string.Empty;
-    if(!string.IsNullOrEmpty(name))
-    {
-        category.CategoryName = name;
-    }
-
-    // Uppdatera description för en specifik category;      TODO: FIX ME
-    Console.Write($"{category.CategoryDescription} ");
-    var desc = Console.ReadLine()?.Trim() ?? string.Empty;
-    if(!string.IsNullOrEmpty(desc))
-    {
-        category.CategoryDescription = desc;
-    }
-
-    // Uppdatera db med ändringar
-    try
-    {
-        await db.SaveChangesAsync();
-        Console.WriteLine("Done");
-    }
-    catch (DbUpdateException exception)
-    {
-        Console.WriteLine(exception.Message);
-    }
 }
 
 // READ: Lista alla kategorier
-static async Task ListAsync()
+static async Task ListAsync(string choice)
 {
     using var db = new ShopContext();
 
-    // AsNoTracking = snabbare för read-only scenarion. (Ingen change tracking)
-    var rows = await db.Categories.AsNoTracking().OrderBy(category => category.CategoryID).ToListAsync();
-    Console.WriteLine("Id | Name | Descrption");
-    foreach (var row in rows)
+    switch (choice)
     {
-        Console.WriteLine($"{row.CategoryID} | {row.CategoryName} | {row.CategoryDescription}");
+        case "categories":
+            // AsNoTracking = snabbare för read-only scenarion. (Ingen change tracking)
+            var categoryRows = await db.Categories.AsNoTracking().OrderBy(category => category.CategoryID).ToListAsync();
+            Console.WriteLine("Id | Name | Description | Antal produkter");
+            foreach (var row in categoryRows)
+            {
+                Console.WriteLine($"{row.CategoryID} | {row.CategoryName} | {row.CategoryDescription} | {row.CategoryProducts.Count}");
+            }
+            break;
+        case "products":
+            // AsNoTracking = snabbare för read-only scenarion. (Ingen change tracking)
+            var productRows = await db.Products
+                            .AsNoTracking()
+                            .Include(p => p.Category)
+                            .OrderBy(Product => Product.ProductID)
+                            .ToListAsync();
+            Console.WriteLine("Id | Price | Description | Name | Category ");
+            foreach (var row in productRows)
+            {
+                Console.WriteLine($"{row.ProductID} | {row.ProductPrice} | {row.ProductDescription} | {row.ProductName} | { row.Category.CategoryName }");
+            }
+            break;
     }
+
 }

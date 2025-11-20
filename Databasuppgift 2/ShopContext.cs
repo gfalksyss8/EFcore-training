@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -14,6 +15,8 @@ namespace Databasuppgift_2
     {
         // Db<Category> mappar till tabellen Category i databasen
         public DbSet<Category> Categories => Set<Category>();
+        // DB<Product> mappar till tabellen Product i databasen
+        public DbSet<Product> Products => Set<Product>();
 
         // Här berättar vi för EF Core att vi vill använda SQLite och var filen ska lämnas in
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -42,6 +45,31 @@ namespace Databasuppgift_2
                 // Databasen tillåter inte två rader med samma CategoryName. Kanske inte vill ha två categories per kategori
                 e.HasIndex(x => x.CategoryName)
                     .IsUnique();
+
+                // Has many products
+                e.HasMany(x => x.CategoryProducts);
+            });
+            modelBuilder.Entity<Product>(e =>
+            {
+                // Sätter primärnyckel
+                e.HasKey(x => x.ProductID);
+
+                // Säkerställer samma regler som data annotations (required + MaxLength)
+                e.Property(x => x.ProductPrice).IsRequired();
+
+                e.Property(x => x.ProductDescription).HasMaxLength(250);
+
+                e.Property(x => x.ProductName).IsRequired().HasMaxLength(100);
+
+                // Skapar ett UNIQUE-index på ProductName
+                // Databasen tillåter inte två rader med samma ProductName.
+                e.HasIndex(x => x.ProductName).IsUnique();
+
+                // Foreign keys 
+                e.HasOne(x => x.Category)
+                                .WithMany(c => c.CategoryProducts)
+                                .HasForeignKey(x => x.CategoryID)
+                                .IsRequired();
             });
         }
 

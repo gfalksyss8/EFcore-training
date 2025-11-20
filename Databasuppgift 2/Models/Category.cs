@@ -23,5 +23,8 @@ namespace Databasuppgift_2.Models
         // Optional (Nullable '?') text med max 250
         [MaxLength(250)]
         public string? CategoryDescription { get; set; }
+
+        // Has Many Products
+        public List<Product>? CategoryProducts { get; set; } = new List<Product>();
     }
 }
