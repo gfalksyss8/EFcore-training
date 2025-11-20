@@ -75,7 +75,7 @@ namespace Databasuppgift_2.Migrations
                     b.HasOne("Databasuppgift_2.Models.Category", "Category")
                         .WithMany("CategoryProducts")
                         .HasForeignKey("CategoryID")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Category");
